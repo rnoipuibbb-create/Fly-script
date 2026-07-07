@@ -1,0 +1,95 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local rootPart = character:WaitForChild("HumanoidRootPart")
+local humanoid = character:WaitForChild("Humanoid")
+local camera = workspace.CurrentCamera
+
+-- Settings
+local flying = false
+local upValue = 0
+local hidden = false
+local flySpeed = 60
+
+-- 1. Create the UI
+local ScreenGui = Instance.new("ScreenGui", player.PlayerGui)
+ScreenGui.Name = "PureMobileFly"
+ScreenGui.ResetOnSpawn = false 
+
+-- Medium Button Helper
+local function createBtn(name, pos, text, color, size)
+    local btn = Instance.new("TextButton", ScreenGui)
+    btn.Name = name
+    btn.Size = size or UDim2.new(0, 85, 0, 50) -- Medium sizing
+    btn.Position = pos
+    btn.Text = text
+    btn.BackgroundColor3 = color
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 15
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
+    return btn
+end
+
+-- --- LAYOUT ---
+local FlyBtn = createBtn("FlyBtn", UDim2.new(0.05, 0, 0.75, 0), "FLY: OFF", Color3.fromRGB(40, 40, 40))
+local HideBtn = createBtn("HideBtn", UDim2.new(0.9, -45, 0.05, 0), "HIDE", Color3.fromRGB(100, 100, 100), UDim2.new(0, 70, 0, 40))
+
+local UpBtn = createBtn("UpBtn", UDim2.new(0.85, -85, 0.68, 0), "UP", Color3.fromRGB(0, 150, 0), UDim2.new(0, 85, 0, 85))
+local DownBtn = createBtn("DownBtn", UDim2.new(0.85, -85, 0.81, 0), "DOWN", Color3.fromRGB(150, 0, 0), UDim2.new(0, 85, 0, 55))
+
+-- 2. Hide/Show Logic
+HideBtn.Activated:Connect(function()
+    hidden = not hidden
+    for _, btn in pairs(ScreenGui:GetChildren()) do
+        if btn:IsA("TextButton") and btn ~= HideBtn then
+            btn.Visible = not hidden
+        end
+    end
+    HideBtn.Text = hidden and "SHOW" or "HIDE"
+end)
+
+-- 3. Physics Setup
+local bv = Instance.new("BodyVelocity")
+bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+local bg = Instance.new("BodyGyro")
+bg.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+
+-- 4. Fly Toggle
+FlyBtn.Activated:Connect(function()
+    flying = not flying
+    if flying then
+        FlyBtn.Text = "FLY: ON"
+        FlyBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 80)
+        bv.Parent = rootPart
+        bg.Parent = rootPart
+        humanoid.PlatformStand = true
+    else
+        FlyBtn.Text = "FLY: OFF"
+        FlyBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+        bv.Parent = nil
+        bg.Parent = nil
+        humanoid.PlatformStand = false
+    end
+end)
+
+-- 5. Movement Input
+local function setVertical(btn, val)
+    btn.InputBegan:Connect(function(i) 
+        if i.UserInputType == Enum.UserInputType.Touch then upValue = val end 
+    end)
+    btn.InputEnded:Connect(function() upValue = 0 end)
+end
+
+setVertical(UpBtn, 1)
+setVertical(DownBtn, -1)
+
+-- 6. Flight Loop
+RunService.RenderStepped:Connect(function()
+    if flying and rootPart then
+        bv.Velocity = (humanoid.MoveDirection * flySpeed) + Vector3.new(0, upValue * flySpeed, 0)
+        bg.CFrame = camera.CFrame
+    end
+end)
